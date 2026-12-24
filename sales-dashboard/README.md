@@ -16,7 +16,7 @@ docker run --rm --user root -v "$PWD":/w -w /w apache/spark:4.2.0 \
 .venv/bin/uvicorn app:app --port 8000
 ```
 
-The check container runs as root, so `data/expected.json` belongs to root.
+The check container runs as root, so `data/expected.json` and `__pycache__/` belong to root.
 
 Open <http://127.0.0.1:8000/> and pick a region. In a second terminal:
 

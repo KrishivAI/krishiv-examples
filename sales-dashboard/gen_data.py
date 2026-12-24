@@ -2,9 +2,9 @@
 """Writes data/sales.parquet (2,000,000 sale lines) and data/products.parquet (200 products) from a fixed seed."""
 
 import datetime
-import os
 import random
 from decimal import Decimal
+from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -35,7 +35,8 @@ catalog = pa.table(
     }
 )
 
-os.makedirs("data", exist_ok=True)
-pq.write_table(sales, "data/sales.parquet", row_group_size=250_000)
-pq.write_table(catalog, "data/products.parquet")
+data = Path(__file__).parent / "data"
+data.mkdir(exist_ok=True)
+pq.write_table(sales, data / "sales.parquet", row_group_size=250_000)
+pq.write_table(catalog, data / "products.parquet")
 print(sales.num_rows, "sale lines,", catalog.num_rows, "products")

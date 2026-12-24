@@ -5,8 +5,9 @@ import json
 import statistics
 import time
 import urllib.request
+from pathlib import Path
 
-spark = json.load(open("data/expected.json"))
+spark = json.loads((Path(__file__).parent / "data" / "expected.json").read_text())
 for region, expected in spark["answers"].items():
     times = []
     for _ in range(20):

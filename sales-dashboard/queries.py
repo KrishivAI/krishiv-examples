@@ -20,7 +20,7 @@ def dashboard(spark, region):
     """Runs the four queries for one region. Decimals become strings, so no cent is lost in a float."""
     return {
         name: [
-            {k: (v if isinstance(v, (int, str)) else str(v)) for k, v in row.asDict().items()}
+            {k: (v if v is None or isinstance(v, (int, str)) else str(v)) for k, v in row.asDict().items()}
             for row in spark.sql(sql, args={"region": region}).collect()
         ]
         for name, sql in QUERIES.items()
