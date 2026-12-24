@@ -5,7 +5,7 @@ import json
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import pyarrow as pa
 from fastapi import FastAPI, Header, Query, Request, Response
@@ -36,7 +36,8 @@ app = FastAPI(lifespan=lifespan)
 def spark_error(request: Request, error: PySparkException) -> JSONResponse:
     """A failed query answers with Spark's error class and SQLSTATE."""
     return JSONResponse(
-        status_code=400 if isinstance(error, AnalysisException) else 500,
+        # A bad query or a bad value (SQLSTATE class 22) is the caller's; the rest is ours.
+        status_code=400 if isinstance(error, AnalysisException) or (error.getSqlState() or "").startswith("22") else 500,
         content={
             "error_class": error.getCondition(),
             "sqlstate": error.getSqlState(),
@@ -52,24 +53,27 @@ def respond(df, accept: str | None) -> Response:
         sink = pa.BufferOutputStream()
         with pa.ipc.new_stream(sink, table.schema) as writer:
             writer.write_table(table)
-        return Response(sink.getvalue().to_pybytes(), media_type=ARROW_STREAM)
+        return Response(sink.getvalue().to_pybytes(), media_type=ARROW_STREAM, headers={"Vary": "Accept"})
     # Decimals go out as strings, so no cent is lost in a float.
     body = json.dumps(table.to_pylist(), default=lambda v: str(v) if isinstance(v, Decimal) else v)
-    return Response(body, media_type="application/json")
+    return Response(body, media_type="application/json", headers={"Vary": "Accept"})
 
 
 @app.get("/revenue")
 def revenue(
     status: str = "paid",
     min_amount: Annotated[Decimal, Query(ge=0, max_digits=10, decimal_places=2)] = Decimal("0"),
-    by: str = "month",
+    by: Literal["month", "status", "customer_id"] = "month",
+    since: str | None = None,
     accept: Annotated[str | None, Header()] = None,
 ) -> Response:
-    """Order count and revenue per month (or another column). Caller input is passed as values, not as SQL."""
+    """Order count and revenue per month, status or customer. Caller input is passed as values, not as SQL."""
+    orders = app.state.spark.table("orders").filter((F.col("status") == status) & (F.col("amount") >= min_amount))
+    if since:
+        # Months from the month of `since` on. A value that is not a date fails with Spark's error class.
+        orders = orders.filter(F.col("month") >= F.date_format(F.lit(since).cast("date"), "yyyy-MM"))
     df = (
-        app.state.spark.table("orders")
-        .filter((F.col("status") == status) & (F.col("amount") >= min_amount))
-        .groupBy(F.col(by))
+        orders.groupBy(F.col(by))
         .agg(F.count("*").alias("orders"), F.sum("amount").alias("revenue"))
         .orderBy(by)
     )

@@ -16,6 +16,8 @@ docker run --rm --user root -v "$PWD":/w -w /w apache/spark:4.2.0 \
 .venv/bin/uvicorn app:app --port 8000
 ```
 
+The check container runs as root, so `data/expected.json` belongs to root.
+
 In a second terminal:
 
 ```sh
@@ -25,7 +27,7 @@ curl -s http://127.0.0.1:8000/top-countries
 
 | Request | Answer |
 |---|---|
-| `GET /revenue?status=&min_amount=&by=` | order count and revenue per group; caller input is passed as DataFrame values |
+| `GET /revenue?status=&min_amount=&by=&since=` | order count and revenue per group; caller input is passed as DataFrame values, `by` is one of three columns |
 | `GET /top-countries?limit=` | paid revenue per country, a SQL join of the two inputs |
 | `Accept: application/vnd.apache.arrow.stream` | the same rows as an Arrow IPC stream |
 

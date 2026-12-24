@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compares the running service with data/expected.json, row by row (JSON and Arrow), and times each request."""
+"""Compares the running service with data/expected.json, row by row (JSON and Arrow), times each request, and compares error classes."""
 
 import json
 import statistics
 import time
+import urllib.error
 import urllib.request
 
 import pyarrow as pa
@@ -31,3 +32,12 @@ for path, expected in spark["answers"].items():
         get(path)
         times.append((time.perf_counter() - start) * 1000)
     print(f"{path}: {len(expected)} rows equal to Spark {spark['spark_version']}, median {statistics.median(times):.0f} ms")
+
+for path, expected in spark["errors"].items():
+    try:
+        get(path)
+        raise AssertionError(f"{path} did not fail")
+    except urllib.error.HTTPError as error:
+        code, body = error.code, json.loads(error.read())
+    assert {k: body[k] for k in expected} == expected, f"error differs for {path}: {body}"
+    print(f"{path}: {code} {body['error_class']} {body['sqlstate']}, the same as Spark")
