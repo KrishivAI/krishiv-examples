@@ -10,4 +10,4 @@ spark = SparkSession.builder.getOrCreate()
 spark.read.parquet(str(data / "customers.parquet")).write.format("delta").mode("overwrite").save(
     str(data / "customers_delta")
 )
-print("wrote", data / "customers_delta")
+print("wrote data/customers_delta")
