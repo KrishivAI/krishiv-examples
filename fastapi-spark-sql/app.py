@@ -46,10 +46,24 @@ def spark_error(request: Request, error: PySparkException) -> JSONResponse:
     )
 
 
+def wants_arrow(accept: str | None) -> bool:
+    """True when the Accept header names the Arrow stream with a quality above 0 and not below JSON's."""
+    quality = {}
+    for part in (accept or "").lower().split(","):
+        media_type, *params = (piece.strip() for piece in part.split(";"))
+        try:
+            quality[media_type] = float(next((p[2:] for p in params if p.startswith("q=")), 1))
+        except ValueError:
+            quality[media_type] = 0.0
+    json_quality = next((quality[t] for t in ("application/json", "application/*", "*/*") if t in quality), 0.0)
+    arrow_quality = quality.get(ARROW_STREAM, 0.0)
+    return arrow_quality > 0 and arrow_quality >= json_quality
+
+
 def respond(df, accept: str | None) -> Response:
     """JSON rows, or an Arrow IPC stream when the client asks for one."""
     table = df.toArrow()
-    if accept and accept.startswith(ARROW_STREAM):
+    if wants_arrow(accept):
         sink = pa.BufferOutputStream()
         with pa.ipc.new_stream(sink, table.schema) as writer:
             writer.write_table(table)
