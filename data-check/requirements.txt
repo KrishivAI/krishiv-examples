@@ -1,0 +1,5 @@
+krishiv==0.3.2
+pyarrow==22.0.0
+numpy==2.3.5
+fastapi==0.121.3
+uvicorn==0.38.0
