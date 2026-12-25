@@ -26,16 +26,20 @@ def get(query):
 
 def page(query):
     body = get(query)
-    assert len(body["items"]) <= query.get("page_size", 50)
+    size = query.get("page_size", 50)
+    # A page with a next cursor is full.
+    assert len(body["items"]) == size if body["next"] else len(body["items"]) <= size
     return [[item[k] for k in KEYS] for item in body["items"]], body["next"]
 
 
-def walk(query, after=None):
+def walk(query, total, after=None):
+    """Follows `next` to the end. `total` is how many rows the whole answer may have."""
     rows, pages = [], 0
     while True:
         items, after = page(query | ({"after": after} if after else {}))
         rows += items
         pages += 1
+        assert pages <= total // query.get("page_size", 50) + 1, f"too many pages for {query}"
         if after is None:
             return rows, pages
 
@@ -44,7 +48,7 @@ spark = json.load(open("data/expected.json"))
 version = spark["spark_version"]
 
 for case in spark["walks"]:
-    rows, pages = walk(case["query"])
+    rows, pages = walk(case["query"], len(case["rows"]))
     assert rows == case["rows"], f"rows differ for {case['query']}"
     print(f"{case['query']}: {len(rows)} rows over {pages} pages, equal to Spark {version}")
 
@@ -63,9 +67,9 @@ for query, status in (({"after": "nonsense"}, 400), ({"page_size": 500}, 422), (
     print(f"{query}: {status}")
 
 # Time the first page and a page near the end of the million rows.
-oldest_day = encode_cursor(date(2026, 1, 1), 10_000)
+oldest_day = encode_cursor(date(2026, 1, 2), 0)
 for label, query in (("first page", {}), ("page near the end", {"after": oldest_day})):
-    assert get(query)["items"]
+    assert len(get(query)["items"]) == 50
     times = []
     for _ in range(20):
         start = time.perf_counter()
@@ -81,7 +85,7 @@ try:
     spark_session = SparkSession.builder.getOrCreate()
     late = spark_session.read.parquet("data/new_orders.parquet")
     late.write.format("delta").mode("append").save("data/orders_delta")
-    rows, pages = walk(moving["query"], after)
+    rows, pages = walk(moving["query"], len(moving["rest"]), after)
     assert rows == moving["rest"], "pages after the append differ"
     seen = [r[0] for r in first + rows]
     assert len(seen) == len(set(seen)), "a row was returned twice"

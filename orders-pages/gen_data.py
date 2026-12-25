@@ -45,7 +45,8 @@ write(
         for i in range(1, N + 1)
     ),
 )
-# Orders that arrive while a client is paging: 500 newer than every page and 500 older than every page.
+# Orders that arrive while a client is paging. Their ids are higher than any other, so in the newest-first order 500
+# (dated the newest day) come before every row already there, and 500 (dated the oldest day) come among its last rows.
 write(
     "data/new_orders.parquet",
     (
