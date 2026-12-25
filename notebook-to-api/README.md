@@ -32,4 +32,4 @@ python check.py                    # asks the API, and runs the notebook
 - Weeks start on Monday, in UTC.
 
 Apache, Apache Spark, Spark and PySpark are trademarks of the Apache Software Foundation. Jupyter is a trademark of
-LF Charities. This project is not affiliated with or endorsed by either.
+LF Charities. FastAPI is a trademark of its owner. This project is not affiliated with or endorsed by them.
