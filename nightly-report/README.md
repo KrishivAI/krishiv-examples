@@ -25,7 +25,7 @@ A crontab line, with your own paths (the data here is generated and ends on 2026
 30 1 * * * docker run --rm --memory 512m --memory-swap 512m -v /srv/sales:/app/data/sales:ro -v /srv/reports:/app/out krishiv-examples-nightly
 ```
 
-`/srv/sales` holds one `day=YYYY-MM-DD/` folder of Parquet files per day. `/srv/reports` must be writable by the
+`/srv/sales` holds one `day=YYYY-MM-DD/` folder of Apache Parquet files per day. `/srv/reports` must be writable by the
 image's user (uid 1000), or pass `--user`.
 
 ## Check against Apache Spark
