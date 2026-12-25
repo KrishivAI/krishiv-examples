@@ -1,0 +1,254 @@
+{
+  "uid": "orders",
+  "title": "Orders",
+  "timezone": "utc",
+  "time": {
+    "from": "2026-09-01T00:00:00.000Z",
+    "to": "2026-11-30T00:00:00.000Z"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "shop",
+        "label": "Shop",
+        "type": "custom",
+        "query": "Chennai,Delhi,Kolkata,Mumbai,Pune",
+        "includeAll": true,
+        "allValue": "all",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Totals in the selected range",
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "orders-api"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "orders-api"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "http://api:8000/totals?from=${__from}&to=${__to}&shop=${shop}",
+          "url_options": {
+            "method": "GET"
+          },
+          "columns": [
+            {
+              "selector": "orders",
+              "text": "Orders",
+              "type": "number"
+            },
+            {
+              "selector": "units",
+              "text": "Units",
+              "type": "number"
+            },
+            {
+              "selector": "revenue",
+              "text": "Revenue",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Revenue"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyINR"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Revenue per day (UTC) by shop",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "orders-api"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "orders-api"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "timeseries",
+          "url": "http://api:8000/daily?from=${__from}&to=${__to}&shop=${shop}",
+          "url_options": {
+            "method": "GET"
+          },
+          "columns": [
+            {
+              "selector": "time",
+              "text": "time",
+              "type": "timestamp_epoch"
+            },
+            {
+              "selector": "shop",
+              "text": "shop",
+              "type": "string"
+            },
+            {
+              "selector": "revenue",
+              "text": "revenue",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyINR",
+          "decimals": 2,
+          "displayName": "${__field.labels.shop}"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Top 10 products by revenue",
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "orders-api"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "orders-api"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "http://api:8000/products?from=${__from}&to=${__to}&shop=${shop}",
+          "url_options": {
+            "method": "GET"
+          },
+          "columns": [
+            {
+              "selector": "product",
+              "text": "Product",
+              "type": "string"
+            },
+            {
+              "selector": "orders",
+              "text": "Orders",
+              "type": "number"
+            },
+            {
+              "selector": "units",
+              "text": "Units",
+              "type": "number"
+            },
+            {
+              "selector": "revenue",
+              "text": "Revenue",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Product": 0,
+              "Orders": 1,
+              "Units": 2,
+              "Revenue": 3
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Revenue"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyINR"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "schemaVersion": 41
+}
