@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Write one day's report. Exit status 0: written. 1: no sales for that day."""
+"""Write one day's report. Exit status 0: written. 3: no sales for that day."""
 
 import argparse
 import datetime as dt
@@ -28,7 +28,7 @@ def main():
     report = nightly_report(spark, options.day, options.data).toArrow()
     if report.num_rows == 0:
         print(f"no sales on {options.day}", file=sys.stderr)
-        return 1
+        return 3
     target = f"{options.out}/day={options.day.isoformat()}"
     spark.createDataFrame(report).write.mode("overwrite").parquet(target)
     peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024  # Linux reports KiB

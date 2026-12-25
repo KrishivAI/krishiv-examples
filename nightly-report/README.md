@@ -14,16 +14,20 @@ $RUN --entrypoint python krishiv-examples-nightly gen_data.py      # about 126 M
 $RUN --memory 512m --memory-swap 512m --cpus 2 krishiv-examples-nightly --day 2026-11-27
 ```
 
-The job writes `out/day=2026-11-27/` and exits with status 0, or with status 1 when there are no sales for the day.
+The job writes `out/day=2026-11-27/` and exits with status 0, or with status 3 when there are no sales for the day. Other failures exit with other statuses.
 Without `--day` it takes yesterday (UTC).
+Next to the Parquet files the output folder holds `_SUCCESS` and `_krishiv_log/`; pyarrow skips names that start with `_`.
 
 ## Run it every night
 
 A crontab line, with your own paths (the data here is generated and ends on 2026-11-30, so feed it your own first):
 
 ```text
-30 1 * * * docker run --rm --memory 512m --memory-swap 512m -v /srv/sales:/app/data/sales:ro -v /srv/reports:/app/out krishiv-examples-nightly
+30 1 * * * docker run --rm --memory 512m --memory-swap 512m -v /srv/sales:/app/data/sales:ro -v /srv/reports:/app/out krishiv-examples-nightly --day $(date -d yesterday +\%F)
 ```
+
+The line passes the day itself: without `--day` the job takes yesterday in UTC, which at 01:30 on a host east of UTC
+can be the day before the one you want. `crontab` needs `%` written as `\%`.
 
 `/srv/sales` holds one `day=YYYY-MM-DD/` folder of Apache Parquet files per day. `/srv/reports` must be writable by the
 image's user (uid 1000), or pass `--user`.
