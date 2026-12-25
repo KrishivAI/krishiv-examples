@@ -44,7 +44,7 @@ missing = np.zeros(ORDERS, dtype=bool)
 missing[take(INJECTED["customer_missing"])] = True
 unknown = take(INJECTED["customer_unknown"])
 customer_id[unknown] = CUSTOMERS + 1 + np.arange(len(unknown))
-# Each repeated id is one extra row carrying the id of the row before it.
+# Each repeated id is one row that takes the id of another row.
 repeated = take(INJECTED["order_id_repeated"] * 2)
 for source, copy in repeated.reshape(-1, 2):
     order_id[copy] = order_id[source]

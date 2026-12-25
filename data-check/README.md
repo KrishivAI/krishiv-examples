@@ -33,7 +33,8 @@ curl 'localhost:8000/checks/email_malformed?limit=3'
 Each check in `checks.py` is one Apache Spark SQL query that returns the rows breaking one rule. Add a check by adding
 a query to the dictionary; the endpoints pick it up.
 
-The queries return timestamps as UTC text, so the answer does not depend on the time zone of the host.
+`app.py` and `spark_check.py` set `spark.sql.session.timeZone` to `UTC`, and the queries return timestamps as text, so
+the answer does not depend on the time zone of the host. Set the same option if you run a query elsewhere.
 
 ## Check the answers against Apache Spark
 
