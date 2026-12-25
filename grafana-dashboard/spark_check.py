@@ -15,7 +15,15 @@ def millis(*when):
     return int(dt.datetime(*when, tzinfo=dt.timezone.utc).timestamp() * 1000)
 
 
+def order_at(*when):
+    # The first order from that moment that falls on a whole millisecond, so a range can start or end exactly on it.
+    at = F.col("ordered_at")
+    frame = orders.where((at >= F.timestamp_millis(F.lit(millis(*when)))) & (F.unix_micros(at) % 1000 == 0))
+    return frame.agg(F.unix_millis(F.min(at))).collect()[0][0]
+
+
 RANGES = [
+    (order_at(2026, 10, 5), order_at(2026, 10, 12)),  # starts and ends exactly on an order
     (millis(2026, 9, 1), millis(2026, 11, 30)),  # all the data
     (millis(2026, 10, 1), millis(2026, 11, 1)),  # one month
     (millis(2026, 9, 15, 9, 30), millis(2026, 9, 17, 18, 45)),  # starts and ends inside a day

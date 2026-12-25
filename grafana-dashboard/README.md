@@ -23,7 +23,8 @@ docker run --rm -v "$PWD:/work" -w /work apache/spark:4.2.0 /opt/spark/bin/spark
 python check.py                    # asks the API the same questions
 ```
 
-`check.py` compares 36 answers over four time ranges and three shop choices.
+`check.py` compares 45 answers over five time ranges and three shop choices. One range starts and ends
+exactly on an order. If you changed `API_PORT` in `.env`, run `API=http://127.0.0.1:<port> python check.py`.
 
 ## What this is not
 

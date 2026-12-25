@@ -30,7 +30,8 @@ wrong = figures = 0
 for case in expected["cases"]:
     got = get(case["path"])
     figures += sum(len({"orders", "units", "revenue"} & row.keys()) for row in case["answer"])
-    if got != case["answer"]:
+    # Compared as JSON text, so that 1 and 1.0 count as different.
+    if json.dumps(got, sort_keys=True) != json.dumps(case["answer"], sort_keys=True):
         wrong += 1
         print("DIFFERENT", case["path"])
 
