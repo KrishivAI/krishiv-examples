@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: examples
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
