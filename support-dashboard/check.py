@@ -6,6 +6,7 @@ import statistics
 import time
 from pathlib import Path
 
+import streamlit as st
 from krishiv.sql import SparkSession
 from streamlit.testing.v1 import AppTest
 
@@ -21,9 +22,11 @@ krishiv = SparkSession.builder.getOrCreate()
 
 def records(rows):
     """Rows as text, as spark_check.py saved them: Decimals keep every digit."""
-    return [{k: str(v) for k, v in row.items()} for row in rows]
+    return [[(k, str(v)) for k, v in row.items()] for row in rows]
 
 
+# The first run above already loaded All/All; forget it, so that every first timing below runs the queries.
+st.cache_data.clear()
 first, cached = [], []
 for area in AREAS:
     for priority in PRIORITIES:
