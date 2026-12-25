@@ -62,10 +62,10 @@ def wants_arrow(accept: str | None) -> bool:
     return arrow_quality > 0 and arrow_quality >= json_quality
 
 
-def respond(df, accept: str | None) -> Response:
+def respond(df, accept: list[str] | None) -> Response:
     """JSON rows, or an Arrow IPC stream when the client asks for one."""
     table = df.toArrow()
-    if wants_arrow(accept):
+    if wants_arrow(",".join(accept or [])):  # a repeated Accept header is one list
         sink = pa.BufferOutputStream()
         with pa.ipc.new_stream(sink, table.schema) as writer:
             writer.write_table(table)
@@ -81,7 +81,7 @@ def revenue(
     min_amount: Annotated[Decimal, Query(ge=0, max_digits=10, decimal_places=2)] = Decimal("0"),
     by: Literal["month", "status", "customer_id"] = "month",
     since: str | None = None,
-    accept: Annotated[str | None, Header()] = None,
+    accept: Annotated[list[str] | None, Header()] = None,
 ) -> Response:
     """Order count and revenue per month, status or customer. Caller input is passed as values, not as SQL."""
     orders = app.state.spark.table("orders").filter((F.col("status") == status) & (F.col("amount") >= min_amount))
@@ -99,7 +99,7 @@ def revenue(
 @app.get("/top-countries")
 def top_countries(
     limit: Annotated[int, Query(ge=1, le=100)] = 5,
-    accept: Annotated[str | None, Header()] = None,
+    accept: Annotated[list[str] | None, Header()] = None,
 ) -> Response:
     """Paid revenue per country: the Parquet orders joined with the Delta customers table, in SQL."""
     df = app.state.spark.sql(
