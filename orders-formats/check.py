@@ -11,6 +11,9 @@ import urllib.request
 
 import pyarrow as pa
 
+if not __debug__:
+    raise SystemExit("run without -O: the checks are assert statements")
+
 BASE = "http://127.0.0.1:8000/orders"
 ARROW = "application/vnd.apache.arrow.stream"
 JSON = "application/json"

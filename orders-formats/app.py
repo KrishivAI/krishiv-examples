@@ -31,7 +31,7 @@ app = FastAPI(lifespan=lifespan)
 def choose(accept: str) -> str:
     """The format the caller asked for, by the q values in the Accept header. JSON wins a tie."""
     weights = {}
-    for part in accept.split(","):
+    for part in (accept.strip() or "*/*").split(","):
         media, *params = (p.strip().lower() for p in part.split(";"))
         q = 1.0
         for p in params:
@@ -40,7 +40,7 @@ def choose(accept: str) -> str:
                     q = float(p[2:])
                 except ValueError:
                     q = 0.0
-        weights[media] = q
+        weights[media] = q if 0 <= q <= 1 else 0.0  # "nan" or 2 is not a q value
 
     def weight(media: str) -> float:
         # The most exact entry decides: the type itself, then application/*, then */*.
