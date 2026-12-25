@@ -25,6 +25,8 @@ curl -s http://127.0.0.1:8000/top-countries
 .venv/bin/python check.py           # every answer equal to Spark's, and the median request time
 ```
 
+`.venv/bin/python test_accept.py` checks how `Accept` picks JSON or Arrow, with no server or data.
+
 | Request | Answer |
 |---|---|
 | `GET /revenue?status=&min_amount=&by=&since=` | order count and revenue per group; caller input is passed as DataFrame values, `by` is one of three columns |

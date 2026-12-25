@@ -2,6 +2,7 @@
 """Spark SQL behind a FastAPI endpoint, run by Krishiv inside this process."""
 
 import json
+import re
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from pathlib import Path
@@ -16,6 +17,7 @@ from krishiv.sql import functions as F
 
 DATA = Path(__file__).resolve().parent / "data"
 ARROW_STREAM = "application/vnd.apache.arrow.stream"
+QVALUE = re.compile(r"q=(0(\.[0-9]{0,3})?|1(\.0{0,3})?)")  # RFC 9110, 0 to 1
 
 
 @asynccontextmanager
@@ -47,14 +49,18 @@ def spark_error(request: Request, error: PySparkException) -> JSONResponse:
 
 
 def wants_arrow(accept: str | None) -> bool:
-    """True when the client prefers the Arrow stream. A wildcard picks it only if JSON is refused."""
+    """True when the client prefers the Arrow stream. A wildcard picks it only if JSON is refused.
+
+    A malformed q value counts as 0. A media type listed twice keeps its highest q value.
+    """
     quality = {}
     for part in (accept or "").lower().split(","):
         media_type, *params = (piece.strip() for piece in part.split(";"))
-        try:
-            quality[media_type] = float(next((p[2:] for p in params if p.startswith("q=")), 1))
-        except ValueError:
-            quality[media_type] = 0.0
+        q = 1.0
+        for param in params:
+            if param.partition("=")[0].strip() == "q":
+                q = float(param[2:]) if QVALUE.fullmatch(param) else 0.0
+        quality[media_type] = max(q, quality.get(media_type, 0.0))
     json_quality = next((quality[t] for t in ("application/json", "application/*", "*/*") if t in quality), 0.0)
     arrow_quality = quality.get(ARROW_STREAM)
     if arrow_quality is None:
