@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sales 2026</title>
+<style>
+  :root { --bg:#12100c; --card:#1c1913; --ink:#f3ecd9; --muted:#a89f89; --gold:#c9a02c; --line:#36301f; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui,sans-serif; }
+  main { max-width:1000px; margin:auto; }
+  header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+  select { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-top:12px; }
+  .two { grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr)); margin-top:0; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  h2 { margin:0 0 10px; font-size:13px; color:var(--muted); font-weight:600; }
+  .big { font-size:28px; font-weight:700; }
+  .wide { grid-column:1/-1; }
+  .bar { display:grid; grid-template-columns:110px 1fr 90px; gap:8px; align-items:center; margin:2px 0; padding:2px 0; }
+  .bar:hover { background:var(--line); }
+  .bar i { height:12px; background:var(--gold); border-radius:0 4px 4px 0; }
+  .bar span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  #status { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sales 2026</h1>
+    <label>Region
+      <select id="region"><option>All</option><option>North</option><option>South</option><option>East</option><option>West</option></select>
+    </label>
+  </header>
+  <div id="status" role="status"></div>
+  <div class="grid">
+    <section><h2>Revenue</h2><div class="big" id="revenue"></div></section>
+    <section><h2>Sale lines</h2><div class="big" id="orders"></div></section>
+    <section><h2>Units</h2><div class="big" id="units"></div></section>
+    <section class="wide"><h2>Revenue by month</h2><div id="months"></div></section>
+    <div class="wide grid two">
+      <section><h2>Revenue by category</h2><div id="categories"></div></section>
+      <section><h2>Top 10 products by revenue</h2><div id="products"></div></section>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const count = n => n.toLocaleString("en-US");
+// Money arrives as an exact decimal string; it is rounded only for display.
+const money = s => Number(s).toLocaleString("en-US", { maximumFractionDigits: 0 });
+
+function bars(id, rows) {
+  const max = Math.max(...rows.map(r => Number(r.revenue)));
+  $(id).replaceChildren(...rows.map(r => {
+    const row = document.createElement("div");
+    row.className = "bar";
+    row.title = `${r.label}: ${r.revenue}`;
+    const [label, track, value] = ["span", "span", "span"].map(t => document.createElement(t));
+    const mark = document.createElement("i");
+    mark.style.display = "block";
+    mark.style.width = `${100 * Number(r.revenue) / max}%`;
+    label.textContent = r.label;
+    value.textContent = money(r.revenue);
+    track.append(mark);
+    row.append(label, track, value);
+    return row;
+  }));
+}
+
+let latest = 0;
+async function load() {
+  const request = ++latest;
+  const started = performance.now();
+  $("status").textContent = "Loading…";
+  const response = await fetch(`/api/dashboard?region=${encodeURIComponent($("region").value)}`);
+  if (request !== latest) return;
+  if (!response.ok) { $("status").textContent = `The request failed with status ${response.status}.`; return; }
+  const data = await response.json();
+  if (request !== latest) return;
+  const totals = data.totals[0];
+  $("revenue").textContent = money(totals.revenue);
+  $("orders").textContent = count(totals.orders);
+  $("units").textContent = count(totals.units);
+  for (const id of ["months", "categories", "products"]) bars(id, data[id]);
+  $("status").textContent = `Four queries answered in ${Math.round(performance.now() - started)} ms.`;
+}
+$("region").addEventListener("change", load);
+load();
+</script>
+</body>
+</html>
