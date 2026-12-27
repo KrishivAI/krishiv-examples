@@ -4,6 +4,7 @@
 import math
 import tempfile
 import uuid
+import weakref
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -16,6 +17,7 @@ from krishiv.sql import functions as F
 
 MAX_BYTES = 50_000_000
 MAX_FILES = 20
+MAX_UPLOADS = 4
 NUMBERS = ("tinyint", "smallint", "int", "bigint", "float", "double", "decimal")
 
 
@@ -24,6 +26,7 @@ async def lifespan(app: FastAPI):
     with tempfile.TemporaryDirectory(prefix="csv-answers-") as folder:
         app.state.folder = Path(folder)
         app.state.files = OrderedDict()
+        app.state.uploading = 0
         app.state.spark = SparkSession.builder.appName("csv-answers").getOrCreate()
         yield
         app.state.spark.stop()
@@ -55,8 +58,27 @@ def read(path: Path):
     return frame, {"rows": rows, "columns": columns}
 
 
+class Upload:
+    def __init__(self, path: Path, frame, info: dict):
+        self.frame = frame
+        self.info = info
+        # Deletes the file when the list and every running request have let go of it, never while a query reads it.
+        weakref.finalize(self, path.unlink, missing_ok=True)
+
+
 @app.post("/files", status_code=201)
 async def upload(request: Request) -> dict:
+    # Only the event loop touches the counter, so it needs no lock.
+    if app.state.uploading >= MAX_UPLOADS:
+        raise HTTPException(503, "too many uploads at once; try again", headers={"Retry-After": "5"})
+    app.state.uploading += 1
+    try:
+        return await store(request)
+    finally:
+        app.state.uploading -= 1
+
+
+async def store(request: Request) -> dict:
     file_id = uuid.uuid4().hex
     path = app.state.folder / f"{file_id}.csv"
     size = 0
@@ -73,28 +95,30 @@ async def upload(request: Request) -> dict:
             frame, info = await run_in_threadpool(read, path)
         except Exception as error:
             # The first line of Spark's message, without the server's temporary path.
-            reason = str(error).splitlines()[0].replace(path.as_uri(), "the upload")
+            reason = (str(error).splitlines() or [type(error).__name__])[0].replace(path.as_uri(), "the upload")
             hint = "does every row have as many values as the header?"
             raise HTTPException(400, f"cannot read the file as CSV ({hint}): {reason}") from error
     except BaseException:
         path.unlink(missing_ok=True)
         raise
-    app.state.files[file_id] = (path, frame, info)
+    app.state.files[file_id] = Upload(path, frame, info)
     if len(app.state.files) > MAX_FILES:
-        _, (old, _, _) = app.state.files.popitem(last=False)
-        old.unlink(missing_ok=True)
+        app.state.files.popitem(last=False)
     return {"id": file_id} | info
 
 
-def find(file_id: str):
-    if file_id not in app.state.files:
+def find(file_id: str) -> Upload:
+    # One lookup: an upload on the event loop may drop the entry at any moment.
+    entry = app.state.files.get(file_id)
+    if entry is None:
         raise HTTPException(404, "no file with this id; upload it again")
-    return app.state.files[file_id]
+    return entry
 
 
 @app.get("/files/{file_id}/profile")
 def profile(file_id: str) -> dict:
-    _, frame, info = find(file_id)
+    entry = find(file_id)  # holds the file until this request ends
+    frame, info = entry.frame, entry.info
     measures = []
     for i, c in enumerate(info["columns"]):
         value = column(c["name"])
@@ -127,7 +151,8 @@ def totals(
     sum: str,
     top: Annotated[int, Query(ge=1, le=1000)] = 10,
 ) -> list[dict]:
-    _, frame, info = find(file_id)
+    entry = find(file_id)
+    frame, info = entry.frame, entry.info
     types = {c["name"]: c["type"] for c in info["columns"]}
     for name in (by, sum):
         if name not in types:

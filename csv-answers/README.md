@@ -30,11 +30,12 @@ Replace `ID` with the `id` that the upload returns.
 | `GET /files/{id}/profile` | per column: missing, distinct, smallest, largest |
 | `GET /files/{id}/totals?by=&sum=&top=` | the groups with the largest sum |
 
-The upload reads every column once, so a row with too few or too many values is refused with `400`. `count()` alone
+The upload parses every column, so a row with too few or too many values is refused with `400`. `count()` alone
 would accept such a row, here and on Apache Spark. `escape='"'` reads a doubled quote inside a value; Apache Spark's
 default escape is a backslash.
 
-Limits: files up to 50 MB; the last 20 uploads are kept and removed when the service stops; each profile or totals
+Limits: files up to 50 MB; 4 uploads at a time (a fifth gets `503`); the last 20 uploads are kept, an older file is
+deleted when no running request still reads it, and all are removed when the service stops; each profile or totals
 request reads the file again. There is no login and no SQL from the caller. Add authentication before you expose it.
 
 The check container runs as root, so `data/expected.json` belongs to root.
