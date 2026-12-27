@@ -28,7 +28,8 @@ curl -H 'Accept: application/vnd.apache.arrow.stream' -o orders.arrows 'http://1
 | `application/vnd.apache.arrow.stream` | Arrow IPC stream: the columns keep their types |
 | only other types | `406` |
 
-The service builds the whole answer in memory before it sends it. `limit` is capped at 500,000 rows.
+The service builds the whole answer in memory before it sends it. `limit` is capped at 500,000 rows,
+but nothing limits how many requests run at once, so many large ones together can use all the memory.
 
 The check container runs as root, so `data/expected.json` belongs to root.
 

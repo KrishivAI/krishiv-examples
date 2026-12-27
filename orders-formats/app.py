@@ -51,7 +51,7 @@ def choose(accept: str) -> str:
 
     best = max((JSON, ARROW), key=weight)
     if weight(best) <= 0:
-        raise HTTPException(406, f"this endpoint answers with {JSON} or {ARROW}")
+        raise HTTPException(406, f"this endpoint answers with {JSON} or {ARROW}", headers={"Vary": "Accept"})
     return best
 
 
