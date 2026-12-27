@@ -9,14 +9,19 @@ Needs Python 3.11 or newer on an x86-64-v3 or arm64 CPU.
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 python gen_data.py                 # writes data/deliveries.parquet, 2,000,000 orders
-jupyter lab explore.ipynb          # explore
-uvicorn app:app                    # serve, on 127.0.0.1:8000
+jupyter lab explore.ipynb          # explore; Ctrl+C when done
+uvicorn app:app                    # serve on 127.0.0.1:8000; leave it running
+```
+
+In a second terminal:
+
+```bash
 curl 'http://127.0.0.1:8000/deliveries/weekly?since=2026-10-05&until=2026-10-19&city=Pune'
 ```
 
 ## Check the numbers against Apache Spark
 
-`spark_check.py` runs the same `queries.py` with PySpark. It needs Docker. With the API still running:
+`spark_check.py` runs the same `queries.py` with PySpark. It needs Docker. With the API still running, in the second terminal (with `. .venv/bin/activate`):
 
 ```bash
 chmod a+rwx data                   # the Spark image runs as another user and writes expected.json here
